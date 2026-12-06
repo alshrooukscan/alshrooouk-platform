@@ -1,5 +1,5 @@
 diff --git a/index.html b/index.html
-index d460585..c94405f 100644
+index d460585d..c94405ff 100644
 --- a/index.html
 +++ b/index.html
 @@ -4,8 +4,16 @@
@@ -20,15 +20,11 @@ index d460585..c94405f 100644
    </head>
    <body>
      <noscript>
-diff --git a/src/assets/shscan-logo.png b/src/assets/shscan-logo.png
-new file mode 100644
-index 0000000..98c668b
-Binary files /dev/null and b/src/assets/shscan-logo.png differ
 diff --git a/src/components/AppBar.vue b/src/components/AppBar.vue
-index ac71948..b0e51ac 100644
+index ac71948f..0e3b5a43 100644
 --- a/src/components/AppBar.vue
 +++ b/src/components/AppBar.vue
-@@ -1,49 +1,143 @@
+@@ -1,49 +1,154 @@
  <script setup>
 -import { ref } from 'vue';
 +// ShScan top bar (redesign approved by Mohamed Said, 11 Nov 2026):
@@ -61,7 +57,15 @@ index ac71948..b0e51ac 100644
  const aboutBoxDialog = ref(false);
  const keyboardStore = useKeyboardShortcutsStore();
 +const viewStore = useViewStore();
-+const { currentImageID } = useCurrentImage('global');
++const { currentImageID, currentImageMetadata } = useCurrentImage('global');
++
++// ShScan (6 Dec 2026): 2D files (panoramic, ceph, periapical X-rays) open as
++// one full-screen image. The CBCT views, panoramic builder and 3D make no
++// sense for a single image and showed streaks.
++const is2D = computed(() => {
++  const d = currentImageMetadata.value?.dimensions;
++  return !!currentImageID.value && !!d && d[2] === 1 && d[0] > 1 && d[1] > 1;
++});
 +
 +// patient line from the DICOM header
 +const dicom = useDICOMStore();
@@ -101,6 +105,9 @@ index ac71948..b0e51ac 100644
 +    else if (n === 'Four Up') tiltOn.value = false;
 +  }
 +);
++watch(is2D, (v) => {
++  if (v) { tab.value = 'mpr'; showLayout('Axial Only'); }
++}, { immediate: true });
 +const tabs = [
 +  { key: 'mpr', label: 'MPR' },
 +  { key: 'pano', label: 'Panoramic & Implant' },
@@ -136,10 +143,10 @@ index ac71948..b0e51ac 100644
 +      <div class="shs-avatar">{{ patient.initials }}</div>
 +      <div class="d-flex flex-column" style="line-height: 1.2">
 +        <span class="shs-pname">{{ patient.name }}</span>
-+        <span class="shs-pmeta">CBCT{{ patient.date ? ' · ' + patient.date : '' }}</span>
++        <span class="shs-pmeta">{{ is2D ? 'X-ray' : 'CBCT' }}{{ patient.date ? ' · ' + patient.date : '' }}</span>
 +      </div>
 +    </div>
-+    <nav class="shs-tabs" aria-label="Viewer tabs">
++    <nav v-if="!is2D" class="shs-tabs" aria-label="Viewer tabs">
 +      <button
 +        v-for="t in tabs"
 +        :key="t.key"
@@ -151,7 +158,7 @@ index ac71948..b0e51ac 100644
 +      </button>
 +    </nav>
 +    <v-spacer />
-+    <template v-if="tab !== 'pano'">
++    <template v-if="tab !== 'pano' && !is2D">
 +      <button type="button" :class="['shs-chip', { on: tiltOn && tab === 'mpr' }]" title="Tiltable axis lines in the 2D views" @click="toggleTilt">
 +        <v-icon icon="mdi-axis-arrow" size="16" /> Tilt {{ tiltOn ? 'ON' : 'OFF' }}
 +      </button>
@@ -200,7 +207,7 @@ index ac71948..b0e51ac 100644
    <closeable-dialog v-model="aboutBoxDialog">
      <about-box />
    </closeable-dialog>
-@@ -51,7 +145,23 @@ const keyboardStore = useKeyboardShortcutsStore();
+@@ -51,7 +156,23 @@ const keyboardStore = useKeyboardShortcutsStore();
  
  <style src="@/src/components/styles/utils.css"></style>
  <style scoped>
@@ -228,7 +235,7 @@ index ac71948..b0e51ac 100644
 +.shs-mhint { font-size: 11px; color: #8A93A6; margin-bottom: 8px; }
  </style>
 diff --git a/src/components/ControlsStripTools.vue b/src/components/ControlsStripTools.vue
-index 2923ea1..c013b9a 100644
+index 2923ea16..c013b9a8 100644
 --- a/src/components/ControlsStripTools.vue
 +++ b/src/components/ControlsStripTools.vue
 @@ -156,9 +156,8 @@ export default defineComponent({
@@ -253,7 +260,7 @@ index 2923ea1..c013b9a 100644
  
 diff --git a/src/components/DentalWorkspace.vue b/src/components/DentalWorkspace.vue
 new file mode 100644
-index 0000000..0d1faa7
+index 00000000..0d1faa72
 --- /dev/null
 +++ b/src/components/DentalWorkspace.vue
 @@ -0,0 +1,1214 @@
@@ -1472,7 +1479,7 @@ index 0000000..0d1faa7
 +.cv { display: block; width: 100%; height: 100%; background: #000; }
 +</style>
 diff --git a/src/components/ObliqueSliceViewer.vue b/src/components/ObliqueSliceViewer.vue
-index 492acff..e6506aa 100644
+index 492acff7..e6506aac 100644
 --- a/src/components/ObliqueSliceViewer.vue
 +++ b/src/components/ObliqueSliceViewer.vue
 @@ -33,7 +33,7 @@
@@ -1528,7 +1535,7 @@ index 492acff..e6506aa 100644
  const outlineColor = computed(
    () =>
 diff --git a/src/components/ObliqueViewer.vue b/src/components/ObliqueViewer.vue
-index 44f972c..c509031 100644
+index 44f972c8..c5090315 100644
 --- a/src/components/ObliqueViewer.vue
 +++ b/src/components/ObliqueViewer.vue
 @@ -1,5 +1,13 @@
@@ -1608,7 +1615,7 @@ index 44f972c..c509031 100644
 +</style>
 diff --git a/src/components/ShscanSidePanel.vue b/src/components/ShscanSidePanel.vue
 new file mode 100644
-index 0000000..a27744b
+index 00000000..a27744b2
 --- /dev/null
 +++ b/src/components/ShscanSidePanel.vue
 @@ -0,0 +1,109 @@
@@ -1723,7 +1730,7 @@ index 0000000..a27744b
 +</style>
 diff --git a/src/components/ShscanStatusBar.vue b/src/components/ShscanStatusBar.vue
 new file mode 100644
-index 0000000..ab8e710
+index 00000000..ab8e710f
 --- /dev/null
 +++ b/src/components/ShscanStatusBar.vue
 @@ -0,0 +1,40 @@
@@ -1768,7 +1775,7 @@ index 0000000..ab8e710
 +.shs-status { display: flex; align-items: center; gap: 20px; height: 28px; padding: 0 16px; border-top: 1px solid #1B2232; background: #0E121B; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #8A93A6; width: 100%; }
 +</style>
 diff --git a/src/components/SliceViewer.vue b/src/components/SliceViewer.vue
-index 68406ed..358907b 100644
+index 68406edd..358907b1 100644
 --- a/src/components/SliceViewer.vue
 +++ b/src/components/SliceViewer.vue
 @@ -69,6 +69,11 @@
@@ -1793,7 +1800,7 @@ index 68406ed..358907b 100644
  
  onVTKEvent(currentImageData, 'onModified', () => {
 diff --git a/src/components/SliceViewerOverlay.vue b/src/components/SliceViewerOverlay.vue
-index e8c156a..3f6c578 100644
+index e8c156a3..1a42f958 100644
 --- a/src/components/SliceViewerOverlay.vue
 +++ b/src/components/SliceViewerOverlay.vue
 @@ -1,4 +1,5 @@
@@ -1802,7 +1809,7 @@ index e8c156a..3f6c578 100644
  import { inject, toRefs } from 'vue';
  import ViewOverlayGrid from '@/src/components/ViewOverlayGrid.vue';
  import { useSliceConfig } from '@/src/composables/useSliceConfig';
-@@ -45,13 +46,30 @@ const LOCKED_ORIENTATION_SUFFIXES = [
+@@ -45,13 +46,32 @@ const LOCKED_ORIENTATION_SUFFIXES = [
  const isLockedOrientationView = computed(() =>
    LOCKED_ORIENTATION_SUFFIXES.some((suffix) => viewId.value.includes(suffix))
  );
@@ -1810,6 +1817,8 @@ index e8c156a..3f6c578 100644
 +// slice counter (it does not apply to a tilted plane).
 +// view name for the tag: oblique plane name, or the regular view's name
 +const viewLabel = computed(() => {
++  // ShScan: a single image (panoramic, ceph, periapical) is an X-ray, not a CBCT plane
++  if (metadata.value?.dimensions?.[2] === 1) return 'X-RAY';
 +  if (obliqueName.value) return obliqueName.value.toUpperCase();
 +  const n = (useViewStore().getView(viewId.value)?.name || '').toLowerCase();
 +  if (/axial|coronal|sagittal/.test(n)) return n.toUpperCase();
@@ -1834,7 +1843,7 @@ index e8c156a..3f6c578 100644
        </div>
      </template>
      <template v-slot:top-center>
-@@ -66,7 +84,7 @@ const isLockedOrientationView = computed(() =>
+@@ -66,7 +86,7 @@ const isLockedOrientationView = computed(() =>
      </template>
      <template v-slot:bottom-left>
        <div class="annotation-cell">
@@ -1843,7 +1852,7 @@ index e8c156a..3f6c578 100644
            <span class="slice-label">
              Slice: {{ slice - sliceRange[0] + 1 }}/{{
                sliceRange[1] - sliceRange[0] + 1
-@@ -92,3 +110,9 @@ const isLockedOrientationView = computed(() =>
+@@ -92,3 +112,9 @@ const isLockedOrientationView = computed(() =>
  </template>
  
  <style scoped src="@/src/components/styles/vtk-view.css"></style>
@@ -1854,7 +1863,7 @@ index e8c156a..3f6c578 100644
 +.shs-vtag.sa { background: rgba(255,202,40,0.16); color: #FFD95A; }
 +</style>
 diff --git a/src/components/VolumeViewer.vue b/src/components/VolumeViewer.vue
-index 54a8d33..64db6df 100644
+index 54a8d33c..64db6df1 100644
 --- a/src/components/VolumeViewer.vue
 +++ b/src/components/VolumeViewer.vue
 @@ -49,7 +49,7 @@
@@ -1908,7 +1917,7 @@ index 54a8d33..64db6df 100644
 +.shs-chip3d.on { border-color: #A98B4D; background: rgba(169,139,77,0.2); color: #E4D6A9; }
  </style>
 diff --git a/src/components/icons/VolViewFullLogo.vue b/src/components/icons/VolViewFullLogo.vue
-index d06f2ee..3624729 100644
+index d06f2ee0..3624729c 100644
 --- a/src/components/icons/VolViewFullLogo.vue
 +++ b/src/components/icons/VolViewFullLogo.vue
 @@ -1,139 +1,6 @@
@@ -2057,7 +2066,7 @@ index d06f2ee..3624729 100644
 -};
 -</script>
 diff --git a/src/components/icons/VolViewLogo.vue b/src/components/icons/VolViewLogo.vue
-index 6a0c0cb..3624729 100644
+index 6a0c0cb5..3624729c 100644
 --- a/src/components/icons/VolViewLogo.vue
 +++ b/src/components/icons/VolViewLogo.vue
 @@ -1,78 +1,6 @@
@@ -2146,7 +2155,7 @@ index 6a0c0cb..3624729 100644
  </template>
 diff --git a/src/components/tools/ObliqueRuler.vue b/src/components/tools/ObliqueRuler.vue
 new file mode 100644
-index 0000000..16fe182
+index 00000000..16fe1825
 --- /dev/null
 +++ b/src/components/tools/ObliqueRuler.vue
 @@ -0,0 +1,127 @@
@@ -2278,7 +2287,7 @@ index 0000000..16fe182
 +.oblique-ruler { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; }
 +</style>
 diff --git a/src/components/tools/ResetViews.vue b/src/components/tools/ResetViews.vue
-index b9b2c90..5e65570 100644
+index b9b2c909..5e655707 100644
 --- a/src/components/tools/ResetViews.vue
 +++ b/src/components/tools/ResetViews.vue
 @@ -7,6 +7,9 @@ const clickEvent = createEventHook<void>();
@@ -2292,7 +2301,7 @@ index b9b2c90..5e65570 100644
  export default defineComponent({
    components: {
 diff --git a/src/components/vtk/VtkSliceViewNavigation.vue b/src/components/vtk/VtkSliceViewNavigation.vue
-index 5734556..cb76086 100644
+index 57345568..cb76086f 100644
 --- a/src/components/vtk/VtkSliceViewNavigation.vue
 +++ b/src/components/vtk/VtkSliceViewNavigation.vue
 @@ -31,6 +31,6 @@ const { currentTool } = storeToRefs(useToolStore());
@@ -2304,7 +2313,7 @@ index 5734556..cb76086 100644
    />
  </template>
 diff --git a/src/components/vtk/VtkSliceViewWindowManipulator.vue b/src/components/vtk/VtkSliceViewWindowManipulator.vue
-index 91ae46c..3d1176a 100644
+index 91ae46c4..3d1176a2 100644
 --- a/src/components/vtk/VtkSliceViewWindowManipulator.vue
 +++ b/src/components/vtk/VtkSliceViewWindowManipulator.vue
 @@ -12,6 +12,8 @@ import vtkMouseRangeManipulator, {
@@ -2355,7 +2364,7 @@ index 91ae46c..3d1176a 100644
    );
    watch(
 diff --git a/src/config.ts b/src/config.ts
-index 0730fcf..fd621aa 100644
+index 0730fcfc..fd621aaf 100644
 --- a/src/config.ts
 +++ b/src/config.ts
 @@ -81,6 +81,9 @@ export const getAvailableViews = () => {
@@ -2384,7 +2393,7 @@ index 0730fcf..fd621aa 100644
  // Keyboard shortcuts/hotkeys. Can add modifiers: 'Shift+Ctrl+a'
  export const ACTION_TO_KEY = {
 diff --git a/src/core/streaming/dicomChunkImage.ts b/src/core/streaming/dicomChunkImage.ts
-index 566f5c1..be2daba 100644
+index 566f5c1b..be2daba1 100644
 --- a/src/core/streaming/dicomChunkImage.ts
 +++ b/src/core/streaming/dicomChunkImage.ts
 @@ -1,3 +1,6 @@
@@ -2443,7 +2452,7 @@ index 566f5c1..be2daba 100644
        (status) => status === ChunkStatus.Loaded
      );
 diff --git a/src/io/zip.ts b/src/io/zip.ts
-index e4a05af..68c8051 100644
+index e4a05afb..68c8051d 100644
 --- a/src/io/zip.ts
 +++ b/src/io/zip.ts
 @@ -8,7 +8,11 @@ export async function extractFilesFromZip(zipFile: File): Promise<FileEntry[]> {
@@ -2460,7 +2469,7 @@ index e4a05af..68c8051 100644
        const fileEntry = zip.file(file.name);
        if (fileEntry) {
 diff --git a/src/plugins/vuetify.js b/src/plugins/vuetify.js
-index ff3db22..258f6db 100644
+index ff3db227..258f6db7 100644
 --- a/src/plugins/vuetify.js
 +++ b/src/plugins/vuetify.js
 @@ -22,9 +22,18 @@ const vuetify = createVuetify({
@@ -2495,7 +2504,7 @@ index ff3db22..258f6db 100644
  export default vuetify;
 diff --git a/src/shscan/state.ts b/src/shscan/state.ts
 new file mode 100644
-index 0000000..c1e2962
+index 00000000..c1e29628
 --- /dev/null
 +++ b/src/shscan/state.ts
 @@ -0,0 +1,104 @@
@@ -2604,7 +2613,7 @@ index 0000000..c1e2962
 +  window.addEventListener('pointercancel', end, { capture: true });
 +}
 diff --git a/src/store/views.ts b/src/store/views.ts
-index 481b782..fd66fae 100644
+index 481b782b..fd66fae8 100644
 --- a/src/store/views.ts
 +++ b/src/store/views.ts
 @@ -461,6 +461,7 @@ export const useViewStore = defineStore('view', () => {
@@ -2616,7 +2625,7 @@ index 481b782..fd66fae 100644
      replaceView,
      setLayout,
 diff --git a/src/utils/layoutParsing.ts b/src/utils/layoutParsing.ts
-index 5872fb9..408364d 100644
+index 5872fb9e..408364dc 100644
 --- a/src/utils/layoutParsing.ts
 +++ b/src/utils/layoutParsing.ts
 @@ -9,6 +9,7 @@ const viewString = z.enum([
@@ -2639,7 +2648,7 @@ index 5872fb9..408364d 100644
        throw new Error(`Unknown view string: ${str}`);
    }
 diff --git a/src/vtk/ColorMaps.ts b/src/vtk/ColorMaps.ts
-index c467774..167be52 100644
+index c4677746..167be52a 100644
 --- a/src/vtk/ColorMaps.ts
 +++ b/src/vtk/ColorMaps.ts
 @@ -21,6 +21,7 @@ const GroupedPresets = [
@@ -2651,7 +2660,7 @@ index c467774..167be52 100644
        'CT-AAA2',
        'CT-Bone',
 diff --git a/src/vtk/MedicalColorPresets.json b/src/vtk/MedicalColorPresets.json
-index db8dae4..4ec84a8 100644
+index db8dae43..4ec84a86 100644
 --- a/src/vtk/MedicalColorPresets.json
 +++ b/src/vtk/MedicalColorPresets.json
 @@ -1,1528 +1 @@

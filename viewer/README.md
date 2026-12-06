@@ -37,3 +37,11 @@ Rebuild:
     git apply ../volview-shscan.patch && cp ../shscan-logo.png src/assets/
     npm ci && npx vite build --base=/viewer/
     # upload dist/ as /viewer/ of the shscan-viewer-test project
+
+Single-image files (panoramic, ceph, periapical X-rays) open as one
+full-screen view labelled X-RAY; the CBCT tabs, tilt and 3D are hidden for
+them (6 Dec 2026).
+
+Deploy (since 6 Dec 2026): Vercel builds it from this folder. The
+shscan-viewer-test project deploys from this repo with root directory
+`viewer`, build command `sh build.sh`, output directory `out`.
