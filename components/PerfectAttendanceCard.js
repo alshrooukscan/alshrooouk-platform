@@ -46,7 +46,7 @@ function Rule({ ok, label, dark }) {
   );
 }
 
-export default function PerfectAttendanceCard({ pa, approved }) {
+export default function PerfectAttendanceCard({ pa, approved, hideMoney = false }) {
   const { t, isAr } = useT();
   if (!pa || pa.attendance_exempt || !Number(pa.scheduled_days)) return null;
 
@@ -141,7 +141,7 @@ export default function PerfectAttendanceCard({ pa, approved }) {
           {(state === "close" || state === "fresh") && t("Next month, a perfect month is worth")}
         </span>
         <span style={{ fontSize: 18, fontWeight: 900, color: looks.accent }}>
-          <Ltr>+{fmt(state === "track" || state === "earned" ? reward : nextReward)} {t("EGP")}</Ltr>
+          <Ltr>+{hideMoney ? "\u2022\u2022\u2022\u2022\u2022" : fmt(state === "track" || state === "earned" ? reward : nextReward)} {t("EGP")}</Ltr>
           <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.8 }}> · <Ltr>{pct}%</Ltr></span>
         </span>
       </div>

@@ -74,8 +74,9 @@ export default function RootLayout({ children }) {
   // English by default; Arabic when the person chose it with the toggle.
   const locale = cookies().get("lang")?.value === "ar" ? "ar" : "en";
   return (
-    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+    <html lang={locale} dir={locale === "ar" ? "rtl" : "ltr"} translate="no" className="notranslate">
       <head>
+        <meta name="google" content="notranslate" />
         <style dangerouslySetInnerHTML={{ __html: GLOBAL_CSS }} />
       </head>
       <body style={{ margin: 0, fontFamily: "system-ui, sans-serif" }}>

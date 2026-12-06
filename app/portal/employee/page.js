@@ -257,7 +257,12 @@ export default function EmployeePortalPage() {
         </div>
       </div>
 
-      <div style={{ maxWidth: 480, margin: "0 auto", padding: "24px 16px" }}>
+      {/* Keyed on payShown so showing or hiding pay redraws this part from
+          scratch. A browser translating the page (Chrome "Translate") swaps the
+          text for its own copy, and React's in-place updates then land on text
+          that is no longer on screen: after the password only Gross appeared and
+          every other figure stayed as dots (Mohamed Said, 6 Dec 2026). */}
+      <div key={payShown ? "pay-shown" : "pay-hidden"} style={{ maxWidth: 480, margin: "0 auto", padding: "24px 16px" }}>
         <h2 style={{ color: theme.navy, margin: "0 0 2px", fontSize: 26, letterSpacing: "-0.02em" }}>{data.employee?.name}</h2>
         <p style={{ color: theme.gray, margin: "0 0 18px", fontSize: 13 }}>
           {data.employee?.role}
@@ -413,6 +418,7 @@ export default function EmployeePortalPage() {
             <PerfectAttendanceCard
               pa={data.attendanceGoal}
               approved={!!data.currentSlip?.bonuses?.some((b) => String(b.name).toLowerCase().startsWith("perfect attendance"))}
+              hideMoney={!payShown}
             />
 
             {/* Earned so far leads, because it is the question a person opens
