@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "../../../../../lib/supabaseAdmin";
 import { getAccessToken, getFileParents, getFileMeta } from "../../../../../lib/googleDrive";
 
+// A CBCT case is 70 to 200 MB. On a phone's 4G that can take longer than the
+// default 5 minutes, and the download was cut mid-file: the viewer then said
+// "Failed to read DICOM tags: Network Error" (Mohamed Said, Android, 15 Dec
+// 2026). 800 seconds is the most Vercel allows.
+export const maxDuration = 800;
+
 // Patient and doctor portals used to link straight at
 // https://drive.google.com/file/d/<id>/view. Those files live in the clinic's
 // shared drive, owned by the service account, so Google answered every patient
