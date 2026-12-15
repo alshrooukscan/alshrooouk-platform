@@ -45,6 +45,7 @@ export async function GET(req) {
     .select("drive_folder_id")
     .eq("entity_type", "patient")
     .eq("entity_id", patientId)
+    .neq("drive_folder_id", "pending")
     .maybeSingle();
 
   if (!folder) {

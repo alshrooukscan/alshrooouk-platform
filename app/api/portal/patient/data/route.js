@@ -44,7 +44,7 @@ export async function GET() {
     supabaseAdmin.from("visits").select("id, scan_types, exam_date, payment_status, branches(name), doctors(name)").eq("patient_id", session.id).order("exam_date", { ascending: false }),
     // Files explicitly linked to a specific visit - exact matches.
     supabaseAdmin.from("patient_files").select("id, visit_id, drive_file_id, file_name, file_type, created_at").eq("patient_id", session.id),
-    supabaseAdmin.from("drive_folder_index").select("drive_folder_id").eq("entity_type", "patient").eq("entity_id", session.id).maybeSingle()
+    supabaseAdmin.from("drive_folder_index").select("drive_folder_id").eq("entity_type", "patient").eq("entity_id", session.id).neq("drive_folder_id", "pending").maybeSingle()
       .then(({ data: folder }) => (folder ? listDrive(folder.drive_folder_id) : [])),
   ]);
 

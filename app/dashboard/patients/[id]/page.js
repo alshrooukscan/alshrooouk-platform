@@ -440,6 +440,7 @@ export default function PatientProfilePage() {
             .from("drive_folder_index")
             .select("entity_id, drive_folder_id")
             .eq("entity_type", "visit")
+            .neq("drive_folder_id", "pending")
             .in("entity_id", visitIds)
         : Promise.resolve({ data: [] }),
       // Other people registered on this same number - siblings, parent and
