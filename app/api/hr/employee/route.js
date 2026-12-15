@@ -146,6 +146,11 @@ export async function PATCH(req) {
     const patch = pickWritable(body);
     if (!Object.keys(patch).length) return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
 
+    // Deactivating or reactivating someone is admin-only, like Delete. The hr
+    // permission can edit a record but not cut a person's access.
+    if ("is_active" in patch && staff.role !== "admin") {
+      return NextResponse.json({ error: "Only an admin can deactivate or reactivate an employee." }, { status: 403 });
+    }
     // Deactivating ends any open portal session at once, not at next login.
     if (patch.is_active === false) patch.current_session_id = null;
     const { error } = await supabaseAdmin.from("employees").update(patch).eq("id", id);
