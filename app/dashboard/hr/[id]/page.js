@@ -45,6 +45,31 @@ export default function EmployeeProfilePage() {
   const [elevationResult, setElevationResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [activeBusy, setActiveBusy] = useState(false);
+
+  async function toggleActive() {
+    const deactivating = employee.is_active !== false;
+    const msg = deactivating
+      ? tx("Deactivate {name}? They will be signed out and can no longer log in. Their attendance, payslips and history stay.", { name: employee.name })
+      : tx("Reactivate {name}? They will be able to log in again.", { name: employee.name });
+    if (!confirm(msg)) return;
+    setActiveBusy(true);
+    const { data: sess } = await supabase.auth.getSession();
+    const res = await fetch("/api/hr/employee", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sess.session?.access_token}` },
+      body: JSON.stringify({ id, is_active: !deactivating }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setActiveBusy(false);
+    if (!res.ok) { alert(tx(j.error || "Could not update employee.")); return; }
+    logActivity({
+      actorId: profile?.id, actorName: profile?.name, actorType: "admin",
+      action: deactivating ? "deactivated_employee" : "reactivated_employee",
+      entityType: "employee", entityId: id, details: { name: employee.name },
+    });
+    load();
+  }
   const [skills, setSkills] = useState([]);
   const [skillCash, setSkillCash] = useState([]);
   const [skillBusy, setSkillBusy] = useState(null);
@@ -417,7 +442,12 @@ export default function EmployeeProfilePage() {
         {!editingInfo ? (
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
-              <h1 style={{ color: theme.navy, margin: 0 }}>{employee.name}</h1>
+              <h1 style={{ color: theme.navy, margin: 0 }}>
+                {employee.name}
+                {employee.is_active === false && (
+                  <span style={{ marginInlineStart: 10, fontSize: 12, fontWeight: 700, padding: "3px 10px", borderRadius: 999, background: "#f0f0f0", color: "#888", verticalAlign: "middle" }}>{t("Inactive")}</span>
+                )}
+              </h1>
               <p style={{ color: theme.gray, margin: "4px 0" }}>{employee.role ? t(employee.role) : ""} &middot; <Ltr>{employee.hr_id}</Ltr></p>
               <p style={{ color: theme.gray, margin: 0, fontSize: 13 }}>
                 <Ltr>{formatPhone(employee.phone)}</Ltr> {employee.national_id ? <>· {t("National ID")} <Ltr>{employee.national_id}</Ltr></> : ""}
@@ -437,6 +467,15 @@ export default function EmployeeProfilePage() {
               {isAdmin && (
                 <button onClick={startEditInfo} style={{ padding: "10px 18px", borderRadius: 8, border: `1px solid ${theme.navy}`, background: "#fff", color: theme.navy, fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
                   {t("Edit")}
+                </button>
+              )}
+              {/* Someone who has left keeps every record (attendance, payslips,
+                  cash) but can no longer sign in. Delete is refused for anyone
+                  with history, so this is the way to let a person go
+                  (Mohamed Said, 15 Dec 2026). */}
+              {isAdmin && (
+                <button onClick={toggleActive} disabled={activeBusy} style={{ padding: "10px 18px", borderRadius: 8, border: `1px solid ${employee.is_active === false ? "#2e7d32" : "#a06000"}`, background: "#fff", color: employee.is_active === false ? "#2e7d32" : "#a06000", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>
+                  {employee.is_active === false ? t("Reactivate") : t("Deactivate")}
                 </button>
               )}
               <button onClick={handleGeneratePayslip} disabled={generating} style={primaryBtn}>

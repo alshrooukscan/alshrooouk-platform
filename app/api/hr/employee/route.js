@@ -146,10 +146,20 @@ export async function PATCH(req) {
     const patch = pickWritable(body);
     if (!Object.keys(patch).length) return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
 
+    // Deactivating ends any open portal session at once, not at next login.
+    if (patch.is_active === false) patch.current_session_id = null;
     const { error } = await supabaseAdmin.from("employees").update(patch).eq("id", id);
     if (error) {
       const msg = error.code === "23505" ? "National ID already exists." : error.message;
       return NextResponse.json({ error: msg }, { status: 400 });
+    }
+    // An employee who was also given a dashboard account loses (or regains)
+    // that too.
+    if (typeof patch.is_active === "boolean") {
+      const { data: emp } = await supabaseAdmin.from("employees").select("staff_account_email").eq("id", id).maybeSingle();
+      if (emp?.staff_account_email) {
+        await supabaseAdmin.from("staff_profiles").update({ is_active: patch.is_active }).eq("email", emp.staff_account_email);
+      }
     }
     return NextResponse.json({ ok: true });
   } catch (e) {
@@ -170,6 +180,13 @@ export async function DELETE(req) {
   if (!id) return NextResponse.json({ error: "id is required." }, { status: 400 });
 
   const { error } = await supabaseAdmin.from("employees").delete().eq("id", id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    // 23503: the employee has attendance, payroll or other history. That
+    // history must stay, so point to Deactivate instead of a database error.
+    if (error.code === "23503") {
+      return NextResponse.json({ error: "This employee has attendance or payroll history, so they can't be deleted. Use Deactivate instead: they can no longer log in and their history stays." }, { status: 409 });
+    }
+    return NextResponse.json({ error: error.message }, { status: 400 });
+  }
   return NextResponse.json({ ok: true });
 }

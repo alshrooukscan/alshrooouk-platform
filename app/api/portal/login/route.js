@@ -23,7 +23,8 @@ async function tryDoctor(username, password) {
 async function tryEmployee(username, password) {
   const { data: id } = await supabaseAdmin.rpc("verify_employee_credentials", { p_username: username, p_password: password });
   if (!id) return null;
-  const { data } = await supabaseAdmin.from("employees").select("name, permissions, must_change_password").eq("id", id).single();
+  const { data } = await supabaseAdmin.from("employees").select("name, permissions, must_change_password, is_active").eq("id", id).single();
+  if (data?.is_active === false) return { role: "employee", id, inactive: true };
   return { role: "employee", id, name: data?.name, permissions: data?.permissions, mustChangePassword: data?.must_change_password ?? false };
 }
 async function tryClient(username, password) {
@@ -44,6 +45,9 @@ export async function POST(req) {
 
     if (!match) {
       return NextResponse.json({ error: "Invalid username or password" }, { status: 401 });
+    }
+    if (match.inactive) {
+      return NextResponse.json({ error: "This account has been deactivated. Please contact HR." }, { status: 403 });
     }
 
     // Employees get a fresh sessionId on every login. Storing it as the only
