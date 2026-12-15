@@ -10,11 +10,30 @@ import { useT } from "../lib/i18n";
 // and password resets (calling it again on an existing account just issues a
 // fresh temp password), so this component only needs one action, labeled
 // differently depending on whether an account already exists.
+// The new password is kept here, outside the card, until "Done" is pressed.
+// Pages refresh themselves when their record changes (the doctor page listens
+// to the doctors table, and generating a password changes that row), which
+// redrew the card about a second after a reset and threw the password and the
+// WhatsApp button away before anyone could send it (Mohamed Said, 15 Dec
+// 2026). It lives in memory only: leaving or reloading the page still clears
+// it, as the card says.
+const pendingResults = new Map();
+
 export default function PortalAccessCard({ hasAccount, username, defaultUsername, onGenerate, buildWhatsAppLink, loginAs }) {
   const { t } = useT();
+  const resultKey = loginAs ? `${loginAs.type}:${loginAs.id}` : `user:${username || defaultUsername || ""}`;
   const [usernameDraft, setUsernameDraft] = useState(username || defaultUsername || "");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
+  // Kept for 15 minutes at most, so it does not reappear much later.
+  const [result, setResultState] = useState(() => {
+    const kept = pendingResults.get(resultKey);
+    return kept && Date.now() - kept.at < 15 * 60 * 1000 ? kept : null;
+  });
+  const setResult = (r) => {
+    if (r) { r = { ...r, at: Date.now() }; pendingResults.set(resultKey, r); }
+    else pendingResults.delete(resultKey);
+    setResultState(r);
+  };
   const [error, setError] = useState("");
   const [confirmingReset, setConfirmingReset] = useState(false);
 
