@@ -1479,7 +1479,7 @@ index 00000000..0d1faa72
 +.cv { display: block; width: 100%; height: 100%; background: #000; }
 +</style>
 diff --git a/src/components/ObliqueSliceViewer.vue b/src/components/ObliqueSliceViewer.vue
-index 492acff7..e6506aac 100644
+index 492acff7..9d012445 100644
 --- a/src/components/ObliqueSliceViewer.vue
 +++ b/src/components/ObliqueSliceViewer.vue
 @@ -33,7 +33,7 @@
@@ -1507,7 +1507,16 @@ index 492acff7..e6506aac 100644
  import VtkBaseObliqueSliceRepresentation from '@/src/components/vtk/VtkBaseObliqueSliceRepresentation.vue';
  import VtkImageOutlineRepresentation from '@/src/components/vtk/VtkImageOutlineRepresentation.vue';
  import VtkSliceView from '@/src/components/vtk/VtkSliceView.vue';
-@@ -123,7 +125,7 @@ useViewAnimationListener(vtkView, viewId, 'Oblique');
+@@ -93,7 +95,7 @@ import vtkBoundingBox from '@kitware/vtk.js/Common/DataModel/BoundingBox';
+ import type { RGBColor } from '@kitware/vtk.js/types';
+ import { watchImmediate } from '@vueuse/core';
+ import { vec3 } from 'gl-matrix';
+-import { computed, ref, toRefs, watchEffect } from 'vue';
++import { computed, ref, toRefs, watch, watchEffect } from 'vue';
+ import SliceViewerOverlay from '@/src/components/SliceViewerOverlay.vue';
+ import VtkSliceViewWindowManipulator from '@/src/components/vtk/VtkSliceViewWindowManipulator.vue';
+ import VtkMouseInteractionManipulator from '@/src/components/vtk/VtkMouseInteractionManipulator.vue';
+@@ -123,11 +125,11 @@ useViewAnimationListener(vtkView, viewId, 'Oblique');
  // active tool
  const { currentTool } = storeToRefs(useToolStore());
  const windowingManipulatorProps = computed(() =>
@@ -1516,20 +1525,24 @@ index 492acff7..e6506aac 100644
  );
  
  // base image
-@@ -261,6 +263,17 @@ watchImmediate(currentImageID, () => {
+-const { currentImageID, currentImageData, currentImageMetadata } =
++const { currentImageID, currentImageData, currentImageMetadata, isImageLoading } =
+   useCurrentImage();
+ 
+ // reslice cursor
+@@ -261,6 +263,16 @@ watchImmediate(currentImageID, () => {
    updateResliceCamera(true);
  });
  
-+// ShScan: multi-file series stream in slice by slice. Redraw as the voxels
-+// arrive (and once loading finishes), like the stock slice view does,
-+// otherwise these views stay grey until the user scrolls.
-+onVTKEvent(
-+  currentImageData,
-+  'onModified',
-+  batchForNextTask(() => {
-+    vtkView.value?.requestRender();
-+  })
-+);
++// ShScan: multi-file series stream in slice by slice and these views stayed
++// grey until the user scrolled (fixed 18 Nov 2026 by redrawing on every
++// modification). That redraw re-sent the whole volume to the GPU for each
++// arriving slice in all three tilt views, and phones ran out of memory and
++// crashed on cases they used to open (Mohamed Said, 15 Dec 2026). Draw once
++// when loading finishes instead.
++watch(isImageLoading, (loading, was) => {
++  if (was && !loading) vtkView.value?.requestRender();
++});
 +
  // slicing plane colors
  const outlineColor = computed(
