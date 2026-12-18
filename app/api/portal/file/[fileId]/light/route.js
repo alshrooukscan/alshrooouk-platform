@@ -25,9 +25,10 @@ export async function GET(req, { params }) {
     .from("patient_files").select("drive_file_id, file_type").eq("drive_file_id", fileId).maybeSingle();
   if (!registered) return NextResponse.json({ error: "File not found" }, { status: 404 });
 
-  let lightId;
+  let lightId, copy;
   try {
-    lightId = await ensureLightCopy(fileId);
+    copy = await ensureLightCopy(fileId);
+    lightId = copy.light_file_id;
   } catch (e) {
     return NextResponse.json({ error: `Could not prepare this scan for a phone: ${e.message}` }, { status: 500 });
   }
@@ -48,9 +49,10 @@ export async function GET(req, { params }) {
   const len = upstream.headers.get("content-length");
   if (len) headers.set("Content-Length", len);
   // Vercel drops Content-Length when streaming; the viewer reads this for its percentage.
-  const { data: lc } = await supabaseAdmin.from("viewer_light_copies").select("size_bytes").eq("source_file_id", fileId).maybeSingle();
-  const size = len || (lc?.size_bytes ? String(lc.size_bytes) : null);
+  const size = len || (copy.size_bytes ? String(copy.size_bytes) : null);
   if (size) headers.set("X-Content-Length", size);
+  // The scanner's own brightness/contrast; the viewer applies it on open.
+  if (copy.window_width > 0) headers.set("X-ShScan-Window", `${copy.window_width},${copy.window_level}`);
   headers.set("Content-Disposition", 'attachment; filename="scan.nrrd"');
   headers.set("Cache-Control", "private, max-age=300");
   return new NextResponse(upstream.body, { status: 200, headers });

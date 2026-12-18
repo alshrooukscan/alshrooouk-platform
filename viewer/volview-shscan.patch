@@ -1628,25 +1628,25 @@ index 44f972c8..c5090315 100644
 +</style>
 diff --git a/src/components/ShscanSidePanel.vue b/src/components/ShscanSidePanel.vue
 new file mode 100644
-index 00000000..a27744b2
+index 00000000..a95471eb
 --- /dev/null
 +++ b/src/components/ShscanSidePanel.vue
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,120 @@
 +<script setup lang="ts">
 +// ShScan right-hand panel (redesign, 11 Nov 2026): one-click image looks,
 +// brightness / contrast / sharpen for every view, and the list of
 +// measurements on this scan.
-+import { computed } from 'vue';
++import { computed, watch } from 'vue';
 +import { useViewStore } from '@/src/store/views';
 +import { useWindowingStore } from '@/src/store/view-configs/windowing';
 +import { useCurrentImage } from '@/src/composables/useCurrentImage';
 +import { useRulerStore } from '@/src/store/tools/rulers';
-+import { sharpenAmount } from '@/src/shscan/state';
++import { sharpenAmount, presetWindow } from '@/src/shscan/state';
 +
 +const viewStore = useViewStore();
 +const wl = useWindowingStore();
 +const rulerStore = useRulerStore();
-+const { currentImageID } = useCurrentImage('global');
++const { currentImageID, isImageLoading } = useCurrentImage('global');
 +
 +const viewIds = computed(() => viewStore.viewIDs as string[]);
 +const firstView = computed(() => viewIds.value.find((id) => wl.getConfig(id, currentImageID.value || '')) ?? viewIds.value[0]);
@@ -1657,6 +1657,17 @@ index 00000000..a27744b2
 +  const img = currentImageID.value; if (!img) return;
 +  viewIds.value.forEach((id) => wl.updateConfig(id, img, patch, true));
 +}
++// A light copy (phones) carries the scanner's own brightness/contrast in a
++// header; apply it when the scan finishes loading, as the original would get
++// from its DICOM tags. Without it the light copy looked flat (Mohamed Said,
++// 18 Dec 2026).
++let presetAppliedFor = '';
++watch([currentImageID, isImageLoading, () => presetWindow.width], () => {
++  const img = currentImageID.value;
++  if (!img || isImageLoading.value || !presetWindow.width || presetAppliedFor === img) return;
++  presetAppliedFor = img;
++  setTimeout(() => setAll({ width: presetWindow.width, level: presetWindow.level }), 300);
++}, { immediate: true });
 +const looks = [
 +  { key: 'bone', label: 'Bone', width: 2000, level: 500 },
 +  { key: 'teeth', label: 'Teeth', width: 3200, level: 1100 },
@@ -2458,11 +2469,11 @@ index 0730fcfc..fd621aaf 100644
  // Keyboard shortcuts/hotkeys. Can add modifiers: 'Shift+Ctrl+a'
  export const ACTION_TO_KEY = {
 diff --git a/src/core/streaming/cachedStreamFetcher.ts b/src/core/streaming/cachedStreamFetcher.ts
-index 7265ed2d..db52df15 100644
+index 7265ed2d..bc0f3796 100644
 --- a/src/core/streaming/cachedStreamFetcher.ts
 +++ b/src/core/streaming/cachedStreamFetcher.ts
 @@ -1,3 +1,4 @@
-+import { downloadProgress } from '@/src/shscan/state';
++import { downloadProgress, presetWindow } from '@/src/shscan/state';
  import {
    HTTP_STATUS_OK,
    HTTP_STATUS_PARTIAL_CONTENT,
@@ -2475,7 +2486,7 @@ index 7265ed2d..db52df15 100644
    private activeNetworkStream: ReadableStream<Uint8Array> | null = null;
    private activeNetworkStreamReader: ReadableStreamDefaultReader<Uint8Array> | null =
      null;
-@@ -133,6 +136,11 @@ export class CachedStreamFetcher implements Fetcher {
+@@ -133,6 +136,16 @@ export class CachedStreamFetcher implements Fetcher {
      this.contentType = response.headers.get('content-type') ?? '';
      this.contentDisposition = response.headers.get('content-disposition') ?? '';
  
@@ -2483,11 +2494,16 @@ index 7265ed2d..db52df15 100644
 +    // routes also send X-Content-Length; used only for the loading percentage.
 +    const hinted = Number(response.headers.get('x-content-length'));
 +    if (hinted > 0) this.sizeHint = hinted;
++    const win = (response.headers.get('x-shscan-window') || '').split(',').map(Number);
++    if (win.length === 2 && win[0] > 0) {
++      presetWindow.width = win[0];
++      presetWindow.level = win[1];
++    }
 +
      let remainingContentLength: number | null = null;
      if (response.headers.has('content-length')) {
        remainingContentLength = Number(response.headers.get('content-length'));
-@@ -237,6 +245,9 @@ export class CachedStreamFetcher implements Fetcher {
+@@ -237,6 +250,9 @@ export class CachedStreamFetcher implements Fetcher {
          .then((result) => {
            if (!result.done) {
              this.chunks.push(result.value as Uint8Array<ArrayBuffer>);
@@ -2609,10 +2625,10 @@ index ff3db227..258f6db7 100644
  export default vuetify;
 diff --git a/src/shscan/state.ts b/src/shscan/state.ts
 new file mode 100644
-index 00000000..9e46a0e8
+index 00000000..d04e2e5f
 --- /dev/null
 +++ b/src/shscan/state.ts
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,113 @@
 +// ShScan shared viewer settings (Mohamed Said, 11 Nov 2026).
 +import { reactive, ref, watch } from 'vue';
 +import { Tools } from '@/src/store/tools/types';
@@ -2721,6 +2737,11 @@ index 00000000..9e46a0e8
 +// Bytes received for the scan being opened, shown as a percentage on the
 +// loading screen (Mohamed Said, 16 Dec 2026).
 +export const downloadProgress = reactive({ recv: 0, total: 0 });
++
++// The scanner's recommended brightness/contrast for a light copy (a light copy
++// is NRRD, which has no DICOM window tags). Sent by the server as
++// X-ShScan-Window: "width,level" and applied once the scan has loaded.
++export const presetWindow = reactive({ width: 0, level: 0 });
 diff --git a/src/store/views.ts b/src/store/views.ts
 index 481b782b..fd66fae8 100644
 --- a/src/store/views.ts

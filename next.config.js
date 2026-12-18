@@ -42,6 +42,8 @@ const nextConfig = {
         "./node_modules/@itk-wasm/dicom/dist/pipelines/read-dicom-tags*",
         "./node_modules/@itk-wasm/image-io/dist/pipelines/gdcm-read-image*",
         "./node_modules/@itk-wasm/downsample/dist/pipelines/downsample-bin-shrink*",
+        "./node_modules/@itk-wasm/downsample/dist/pipelines/resample.*",
+        "./node_modules/@itk-wasm/downsample/dist/pipelines/resample.wasm*",
         "./node_modules/@itk-wasm/image-io/dist/pipelines/nrrd-write-image*",
         "./node_modules/@itk-wasm/image-io/dist/pipelines/*.js",
         "./node_modules/itk-wasm/**",
