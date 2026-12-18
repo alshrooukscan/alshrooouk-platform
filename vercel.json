@@ -11,5 +11,11 @@
       "path": "/api/paymob/sync",
       "schedule": "45 23 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "app/api/portal/file/[fileId]/light/route.js": {
+      "memory": 3009,
+      "maxDuration": 800
+    }
+  }
 }

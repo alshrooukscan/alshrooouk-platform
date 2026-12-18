@@ -32,8 +32,20 @@ const nextConfig = {
       { source: "/:file(logo-full.png|logo-mark.png)", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ];
   },
-  outputFileTracingIncludes: {
-    "/api/invoices/[id]/pdf": ["./public/fonts/**"],
+  experimental: {
+    outputFileTracingIncludes: {
+      "/api/invoices/[id]/pdf": ["./public/fonts/**"],
+      // ITK loads its compiled engine files from disk at run time, which the
+      // tracer cannot see (light copies for the phone viewer).
+      "/api/portal/file/[fileId]/light": [
+        "./node_modules/@itk-wasm/dicom/dist/pipelines/read-image-dicom-file-series*",
+        "./node_modules/@itk-wasm/downsample/dist/pipelines/downsample-bin-shrink*",
+        "./node_modules/@itk-wasm/image-io/dist/pipelines/nrrd-write-image*",
+        "./node_modules/@itk-wasm/image-io/dist/pipelines/*.js",
+        "./node_modules/itk-wasm/**",
+      ],
+    },
+    serverComponentsExternalPackages: ["@itk-wasm/dicom", "@itk-wasm/downsample", "@itk-wasm/image-io", "itk-wasm"],
   },
   webpack: (config, { isServer }) => {
     // face-api.js/tensorflow.js ship Node-only code paths (filesystem model

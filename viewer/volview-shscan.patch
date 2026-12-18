@@ -1929,6 +1929,58 @@ index 54a8d33c..64db6df1 100644
 +.shs-chip3d { padding: 5px 10px; border-radius: 999px; border: 1px solid #2A3245; background: rgba(10,13,20,0.7); color: #C9CFDA; font-size: 11px; cursor: pointer; font-family: inherit; }
 +.shs-chip3d.on { border-color: #A98B4D; background: rgba(169,139,77,0.2); color: #E4D6A9; }
  </style>
+diff --git a/src/components/WelcomePage.vue b/src/components/WelcomePage.vue
+index 87c90f03..30bc76af 100644
+--- a/src/components/WelcomePage.vue
++++ b/src/components/WelcomePage.vue
+@@ -1,5 +1,6 @@
+ <script setup lang="ts">
+ import { ref, computed } from 'vue';
++import { downloadProgress } from '@/src/shscan/state';
+ import CloseableDialog from '@/src/components/CloseableDialog.vue';
+ import DataSecurityBox from '@/src/components/DataSecurityBox.vue';
+ import useRemoteSaveStateStore from '@/src/store/remote-save-state';
+@@ -17,6 +18,17 @@ const isRemoteSaveDisabled = computed(
+   () => useRemoteSaveStateStore().saveUrl === ''
+ );
+ const dataSecurityDialog = ref(false);
++
++// ShScan: download percentage while a scan opens (16 Dec 2026).
++const dlPct = computed(() =>
++  downloadProgress.total > 0
++    ? Math.min(100, Math.floor((downloadProgress.recv / downloadProgress.total) * 100))
++    : null
++);
++const dlMB = computed(() => (downloadProgress.recv / 1e6).toFixed(0));
++const totalMB = computed(() => (downloadProgress.total / 1e6).toFixed(0));
++const slowStart = ref(false);
++setTimeout(() => { slowStart.value = true; }, 6000);
+ </script>
+ 
+ <template>
+@@ -58,8 +70,20 @@ const dataSecurityDialog = ref(false);
+             </div>
+           </template>
+           <template v-else>
+-            <div class="text-h6 my-4">Loading data...</div>
+-            <v-progress-linear indeterminate />
++            <template v-if="dlPct !== null && dlPct < 100">
++              <div class="text-h6 my-4">Downloading scan... {{ dlPct }}%</div>
++              <v-progress-linear :model-value="dlPct" />
++              <div class="text-caption mt-2">{{ dlMB }} of {{ totalMB }} MB</div>
++            </template>
++            <template v-else-if="dlPct === null && slowStart">
++              <div class="text-h6 my-4">Preparing the scan...</div>
++              <v-progress-linear indeterminate />
++              <div class="text-caption mt-2">The first time a case opens on a phone it is made lighter first. This can take up to a minute.</div>
++            </template>
++            <template v-else>
++              <div class="text-h6 my-4">{{ dlPct === 100 ? 'Building the views...' : 'Loading data...' }}</div>
++              <v-progress-linear indeterminate />
++            </template>
+           </template>
+         </v-card>
+       </v-row>
 diff --git a/src/components/icons/VolViewFullLogo.vue b/src/components/icons/VolViewFullLogo.vue
 index d06f2ee0..3624729c 100644
 --- a/src/components/icons/VolViewFullLogo.vue
@@ -2405,6 +2457,24 @@ index 0730fcfc..fd621aaf 100644
  
  // Keyboard shortcuts/hotkeys. Can add modifiers: 'Shift+Ctrl+a'
  export const ACTION_TO_KEY = {
+diff --git a/src/core/streaming/cachedStreamFetcher.ts b/src/core/streaming/cachedStreamFetcher.ts
+index 7265ed2d..2a2a7c31 100644
+--- a/src/core/streaming/cachedStreamFetcher.ts
++++ b/src/core/streaming/cachedStreamFetcher.ts
+@@ -1,3 +1,4 @@
++import { downloadProgress } from '@/src/shscan/state';
+ import {
+   HTTP_STATUS_OK,
+   HTTP_STATUS_PARTIAL_CONTENT,
+@@ -237,6 +238,8 @@ export class CachedStreamFetcher implements Fetcher {
+         .then((result) => {
+           if (!result.done) {
+             this.chunks.push(result.value as Uint8Array<ArrayBuffer>);
++            downloadProgress.recv += result.value.length;
++            if (this.contentLength) downloadProgress.total = this.contentLength;
+           } else if (this.contentLength === null) {
+             // Entire stream finished but had no Content-Length header; treat full cache as total length
+             this.contentLength = this.size;
 diff --git a/src/core/streaming/dicomChunkImage.ts b/src/core/streaming/dicomChunkImage.ts
 index 566f5c1b..be2daba1 100644
 --- a/src/core/streaming/dicomChunkImage.ts
@@ -2517,12 +2587,12 @@ index ff3db227..258f6db7 100644
  export default vuetify;
 diff --git a/src/shscan/state.ts b/src/shscan/state.ts
 new file mode 100644
-index 00000000..c1e29628
+index 00000000..9e46a0e8
 --- /dev/null
 +++ b/src/shscan/state.ts
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,108 @@
 +// ShScan shared viewer settings (Mohamed Said, 11 Nov 2026).
-+import { ref, watch } from 'vue';
++import { reactive, ref, watch } from 'vue';
 +import { Tools } from '@/src/store/tools/types';
 +
 +// Window/level: right-drag with the W/L tool. 'all' = every view follows,
@@ -2625,6 +2695,10 @@ index 00000000..c1e29628
 +  window.addEventListener('pointerup', end, { capture: true });
 +  window.addEventListener('pointercancel', end, { capture: true });
 +}
++
++// Bytes received for the scan being opened, shown as a percentage on the
++// loading screen (Mohamed Said, 16 Dec 2026).
++export const downloadProgress = reactive({ recv: 0, total: 0 });
 diff --git a/src/store/views.ts b/src/store/views.ts
 index 481b782b..fd66fae8 100644
 --- a/src/store/views.ts
