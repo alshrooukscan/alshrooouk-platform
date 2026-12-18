@@ -125,7 +125,9 @@ export async function GET(req, { params }) {
     const len = upstream.headers.get("content-length");
     if (len) headers.set("Content-Length", len);
     // Vercel drops Content-Length when streaming; the viewer reads this for its percentage.
-    if (len) headers.set("X-Content-Length", len);
+    // Drive often sends no length either; ask for the file's size.
+    const size = len || (await getFileMeta(fileId).then((m) => m?.size).catch(() => null));
+    if (size) headers.set("X-Content-Length", String(size));
     headers.set(
       "Content-Disposition",
       `${safeInline ? "inline" : "attachment"}; filename="${(record.file_name || "file").replace(/["\r\n]/g, "")}"`

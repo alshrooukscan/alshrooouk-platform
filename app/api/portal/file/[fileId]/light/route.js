@@ -48,7 +48,9 @@ export async function GET(req, { params }) {
   const len = upstream.headers.get("content-length");
   if (len) headers.set("Content-Length", len);
   // Vercel drops Content-Length when streaming; the viewer reads this for its percentage.
-  if (len) headers.set("X-Content-Length", len);
+  const { data: lc } = await supabaseAdmin.from("viewer_light_copies").select("size_bytes").eq("source_file_id", fileId).maybeSingle();
+  const size = len || (lc?.size_bytes ? String(lc.size_bytes) : null);
+  if (size) headers.set("X-Content-Length", size);
   headers.set("Content-Disposition", 'attachment; filename="scan.nrrd"');
   headers.set("Cache-Control", "private, max-age=300");
   return new NextResponse(upstream.body, { status: 200, headers });
