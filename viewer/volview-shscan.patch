@@ -21,10 +21,10 @@ index d460585d..c94405ff 100644
    <body>
      <noscript>
 diff --git a/src/components/AppBar.vue b/src/components/AppBar.vue
-index ac71948f..0e3b5a43 100644
+index ac71948f..c45bdd6e 100644
 --- a/src/components/AppBar.vue
 +++ b/src/components/AppBar.vue
-@@ -1,49 +1,154 @@
+@@ -1,49 +1,184 @@
  <script setup>
 -import { ref } from 'vue';
 +// ShScan top bar (redesign approved by Mohamed Said, 11 Nov 2026):
@@ -44,8 +44,10 @@ index ac71948f..0e3b5a43 100644
 +import { useViewStore } from '@/src/store/views';
 +import { useCurrentImage } from '@/src/composables/useCurrentImage';
 +import { useDICOMStore } from '@/src/store/datasets-dicom';
-+import { wlScope, sharpenAmount, installSharpen, installTouchScroll } from '@/src/shscan/state';
++import { wlScope, sharpenAmount, installSharpen, installTouchScroll, presetWindow } from '@/src/shscan/state';
 +import { useToolStore as useShTools } from '@/src/store/tools';
++import { useViewStore as useShViewStore } from '@/src/store/views';
++import { useWindowingStore as useShWindowingStore } from '@/src/store/view-configs/windowing';
  
 -const emit = defineEmits(['click:left-menu']);
 +installSharpen();
@@ -57,7 +59,35 @@ index ac71948f..0e3b5a43 100644
  const aboutBoxDialog = ref(false);
  const keyboardStore = useKeyboardShortcutsStore();
 +const viewStore = useViewStore();
-+const { currentImageID, currentImageMetadata } = useCurrentImage('global');
++const { currentImageID, currentImageMetadata, isImageLoading } = useCurrentImage('global');
++
++const shViewStore = useShViewStore();
++const shWindowing = useShWindowingStore();
++function setAll(patch) {
++  const img = currentImageID.value; if (!img) return;
++  shViewStore.viewIDs.forEach((id) => shWindowing.updateConfig(id, img, patch, true));
++}
++
++// (Lives here, not in the side panel: on a phone the panel is not drawn.)
++// A light copy (phones) carries the scanner's own brightness/contrast in a
++// header; apply it when the scan finishes loading, as the original would get
++// from its DICOM tags. Without it the light copy looked flat (Mohamed Said,
++// 18 Dec 2026).
++let presetAppliedFor = '';
++watch([currentImageID, isImageLoading, () => presetWindow.width], () => {
++  const img = currentImageID.value;
++  if (!img || isImageLoading.value || !presetWindow.width || presetAppliedFor === img) return;
++  presetAppliedFor = img;
++  console.info('[shscan] scanner window', presetWindow.width, presetWindow.level);
++  // The views set their own automatic window when they first draw, which can
++  // land after this; apply again over the first few seconds.
++  [300, 1200, 2500, 4500].forEach((ms) =>
++    setTimeout(() => {
++      if (presetAppliedFor === img) setAll({ width: presetWindow.width, level: presetWindow.level });
++    }, ms)
++  );
++}, { immediate: true });
++
 +
 +// ShScan (6 Dec 2026): 2D files (panoramic, ceph, periapical X-rays) open as
 +// one full-screen image. The CBCT views, panoramic builder and 3D make no
@@ -207,7 +237,7 @@ index ac71948f..0e3b5a43 100644
    <closeable-dialog v-model="aboutBoxDialog">
      <about-box />
    </closeable-dialog>
-@@ -51,7 +156,23 @@ const keyboardStore = useKeyboardShortcutsStore();
+@@ -51,7 +186,23 @@ const keyboardStore = useKeyboardShortcutsStore();
  
  <style src="@/src/components/styles/utils.css"></style>
  <style scoped>
@@ -1628,25 +1658,25 @@ index 44f972c8..c5090315 100644
 +</style>
 diff --git a/src/components/ShscanSidePanel.vue b/src/components/ShscanSidePanel.vue
 new file mode 100644
-index 00000000..a95471eb
+index 00000000..a27744b2
 --- /dev/null
 +++ b/src/components/ShscanSidePanel.vue
-@@ -0,0 +1,120 @@
+@@ -0,0 +1,109 @@
 +<script setup lang="ts">
 +// ShScan right-hand panel (redesign, 11 Nov 2026): one-click image looks,
 +// brightness / contrast / sharpen for every view, and the list of
 +// measurements on this scan.
-+import { computed, watch } from 'vue';
++import { computed } from 'vue';
 +import { useViewStore } from '@/src/store/views';
 +import { useWindowingStore } from '@/src/store/view-configs/windowing';
 +import { useCurrentImage } from '@/src/composables/useCurrentImage';
 +import { useRulerStore } from '@/src/store/tools/rulers';
-+import { sharpenAmount, presetWindow } from '@/src/shscan/state';
++import { sharpenAmount } from '@/src/shscan/state';
 +
 +const viewStore = useViewStore();
 +const wl = useWindowingStore();
 +const rulerStore = useRulerStore();
-+const { currentImageID, isImageLoading } = useCurrentImage('global');
++const { currentImageID } = useCurrentImage('global');
 +
 +const viewIds = computed(() => viewStore.viewIDs as string[]);
 +const firstView = computed(() => viewIds.value.find((id) => wl.getConfig(id, currentImageID.value || '')) ?? viewIds.value[0]);
@@ -1657,17 +1687,6 @@ index 00000000..a95471eb
 +  const img = currentImageID.value; if (!img) return;
 +  viewIds.value.forEach((id) => wl.updateConfig(id, img, patch, true));
 +}
-+// A light copy (phones) carries the scanner's own brightness/contrast in a
-+// header; apply it when the scan finishes loading, as the original would get
-+// from its DICOM tags. Without it the light copy looked flat (Mohamed Said,
-+// 18 Dec 2026).
-+let presetAppliedFor = '';
-+watch([currentImageID, isImageLoading, () => presetWindow.width], () => {
-+  const img = currentImageID.value;
-+  if (!img || isImageLoading.value || !presetWindow.width || presetAppliedFor === img) return;
-+  presetAppliedFor = img;
-+  setTimeout(() => setAll({ width: presetWindow.width, level: presetWindow.level }), 300);
-+}, { immediate: true });
 +const looks = [
 +  { key: 'bone', label: 'Bone', width: 2000, level: 500 },
 +  { key: 'teeth', label: 'Teeth', width: 3200, level: 1100 },
