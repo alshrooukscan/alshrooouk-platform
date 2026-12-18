@@ -21,10 +21,10 @@ index d460585d..c94405ff 100644
    <body>
      <noscript>
 diff --git a/src/components/AppBar.vue b/src/components/AppBar.vue
-index ac71948f..c45bdd6e 100644
+index ac71948f..f516916d 100644
 --- a/src/components/AppBar.vue
 +++ b/src/components/AppBar.vue
-@@ -1,49 +1,184 @@
+@@ -1,49 +1,194 @@
  <script setup>
 -import { ref } from 'vue';
 +// ShScan top bar (redesign approved by Mohamed Said, 11 Nov 2026):
@@ -44,7 +44,7 @@ index ac71948f..c45bdd6e 100644
 +import { useViewStore } from '@/src/store/views';
 +import { useCurrentImage } from '@/src/composables/useCurrentImage';
 +import { useDICOMStore } from '@/src/store/datasets-dicom';
-+import { wlScope, sharpenAmount, installSharpen, installTouchScroll, presetWindow } from '@/src/shscan/state';
++import { wlScope, sharpenAmount, installSharpen, installTouchScroll, presetWindow, touchMode, isTouchDevice } from '@/src/shscan/state';
 +import { useToolStore as useShTools } from '@/src/store/tools';
 +import { useViewStore as useShViewStore } from '@/src/store/views';
 +import { useWindowingStore as useShWindowingStore } from '@/src/store/view-configs/windowing';
@@ -189,6 +189,16 @@ index ac71948f..c45bdd6e 100644
 +    </nav>
 +    <v-spacer />
 +    <template v-if="tab !== 'pano' && !is2D">
++      <button
++        v-if="isTouchDevice"
++        type="button"
++        :class="['shs-chip', { on: touchMode === 'lines' }]"
++        :title="touchMode === 'scroll' ? 'Finger scrolls the slices. Tap to move the cross lines instead.' : 'Finger moves the cross lines. Tap to scroll the slices instead.'"
++        @click="touchMode = touchMode === 'scroll' ? 'lines' : 'scroll'"
++      >
++        <v-icon :icon="touchMode === 'scroll' ? 'mdi-gesture-swipe-vertical' : 'mdi-crosshairs-gps'" size="16" />
++        {{ touchMode === 'scroll' ? 'Scroll' : 'Lines' }}
++      </button>
 +      <button type="button" :class="['shs-chip', { on: tiltOn && tab === 'mpr' }]" title="Tiltable axis lines in the 2D views" @click="toggleTilt">
 +        <v-icon icon="mdi-axis-arrow" size="16" /> Tilt {{ tiltOn ? 'ON' : 'OFF' }}
 +      </button>
@@ -237,7 +247,7 @@ index ac71948f..c45bdd6e 100644
    <closeable-dialog v-model="aboutBoxDialog">
      <about-box />
    </closeable-dialog>
-@@ -51,7 +186,23 @@ const keyboardStore = useKeyboardShortcutsStore();
+@@ -51,7 +196,23 @@ const keyboardStore = useKeyboardShortcutsStore();
  
  <style src="@/src/components/styles/utils.css"></style>
  <style scoped>
@@ -2644,10 +2654,10 @@ index ff3db227..258f6db7 100644
  export default vuetify;
 diff --git a/src/shscan/state.ts b/src/shscan/state.ts
 new file mode 100644
-index 00000000..d04e2e5f
+index 00000000..402ef79e
 --- /dev/null
 +++ b/src/shscan/state.ts
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,120 @@
 +// ShScan shared viewer settings (Mohamed Said, 11 Nov 2026).
 +import { reactive, ref, watch } from 'vue';
 +import { Tools } from '@/src/store/tools/types';
@@ -2703,6 +2713,12 @@ index 00000000..d04e2e5f
 +  Tools.Zoom, Tools.Pan, Tools.Ruler, Tools.Rectangle, Tools.Polygon,
 +  Tools.Paint, Tools.Crop, Tools.Crosshairs,
 +]);
++// What one finger does on a 2D view: 'scroll' moves through the slices,
++// 'lines' leaves the touch to the view so the cross lines can be grabbed and
++// moved (Mohamed Said, 18 Dec 2026: "it always scrolls the slices").
++export const touchMode = ref<'scroll' | 'lines'>('scroll');
++export const isTouchDevice = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
++
 +let touchInstalled = false;
 +export function installTouchScroll(getTool: () => unknown) {
 +  if (touchInstalled || typeof window === 'undefined') return;
@@ -2720,6 +2736,7 @@ index 00000000..d04e2e5f
 +  window.addEventListener('pointerdown', (e) => {
 +    if (e.pointerType !== 'touch') return;
 +    if (active) { e.stopImmediatePropagation(); e.preventDefault(); return; }
++    if (touchMode.value !== 'scroll') return;
 +    if (TOUCH_TOOLS_KEEP.has(getTool())) return;
 +    const el = sliceView(e.target);
 +    if (!el) return;
