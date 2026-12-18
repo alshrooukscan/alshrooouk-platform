@@ -19,18 +19,25 @@ export async function GET(req, { params }) {
     .from("patient_files").select("drive_file_id, file_type").eq("drive_file_id", fileId).maybeSingle();
   if (!registered) return NextResponse.json({ error: "File not found" }, { status: 404 });
 
+  const debug = new URL(req.url).searchParams.get("debug") === "1";
+  const t0 = Date.now(); const steps = [];
+  const mark = (n) => steps.push([n, Date.now() - t0]);
   let lightId;
   try {
     lightId = await ensureLightCopy(fileId);
+    mark("ensure");
   } catch (e) {
     return NextResponse.json({ error: `Could not prepare this scan for a phone: ${e.message}` }, { status: 500 });
   }
 
   const token = await getAccessToken();
+  mark("token");
   const upstream = await fetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(lightId)}?alt=media&supportsAllDrives=true`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
+  mark("drive " + upstream.status + " len " + upstream.headers.get("content-length"));
+  if (debug) { upstream.body?.cancel(); return NextResponse.json({ steps, lightId }); }
   if (!upstream.ok) {
     // The saved copy is gone (deleted in Drive): forget it so the next open rebuilds.
     await supabaseAdmin.from("viewer_light_copies").delete().eq("source_file_id", fileId);
