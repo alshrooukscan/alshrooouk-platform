@@ -87,6 +87,18 @@ export async function GET(req, { params }) {
     return NextResponse.json({ error: "File not found" }, { status: 404 });
   }
 
+  // TEMP diagnostic (18 Dec 2026, endo cases): remove after.
+  if (new URL(req.url).searchParams.get("diag") === "endo1812") {
+    const out = {};
+    try { out.meta = await getFileMeta(fileId); } catch (e) { out.metaError = String(e?.message || e); }
+    try {
+      const token = await getAccessToken();
+      const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
+      out.status = r.status; out.headers = Object.fromEntries(r.headers.entries());
+      if (!r.ok) out.body = (await r.text()).slice(0, 500); else r.body?.cancel();
+    } catch (e) { out.fetchError = String(e?.message || e); }
+    return NextResponse.json(out);
+  }
   try {
     const token = await getAccessToken();
     const upstream = await fetch(
