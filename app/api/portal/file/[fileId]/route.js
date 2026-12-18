@@ -43,8 +43,22 @@ export const maxDuration = 800;
 // Revocability is the whole reason this proxy exists instead of a public
 // Drive link, so the lookup has to hit the database on every request.
 export const dynamic = "force-dynamic";
+// Next caches fetch() responses made in GET handlers, database reads included,
+// and Vercel keeps that cache across deployments. A cached "not registered"
+// answer sent registered files down the slow lookup path (18 Dec 2026).
+export const fetchCache = "force-no-store";
+export const revalidate = 0;
 
-export async function GET(req, { params }) {
+export async function GET(req, ctx) {
+  try {
+    return await handleGet(req, ctx);
+  } catch (e) {
+    console.error("portal/file failed", ctx?.params?.fileId, e);
+    return NextResponse.json({ error: `Could not open the file: ${e?.message || e}` }, { status: 500 });
+  }
+}
+
+async function handleGet(req, { params }) {
   const fileId = params?.fileId;
   if (!fileId) {
     return NextResponse.json({ error: "File id is required" }, { status: 400 });
