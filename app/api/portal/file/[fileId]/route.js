@@ -124,6 +124,8 @@ export async function GET(req, { params }) {
     headers.set("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; object-src 'self'");
     const len = upstream.headers.get("content-length");
     if (len) headers.set("Content-Length", len);
+    // Vercel drops Content-Length when streaming; the viewer reads this for its percentage.
+    if (len) headers.set("X-Content-Length", len);
     headers.set(
       "Content-Disposition",
       `${safeInline ? "inline" : "attachment"}; filename="${(record.file_name || "file").replace(/["\r\n]/g, "")}"`

@@ -47,6 +47,8 @@ export async function GET(req, { params }) {
   headers.set("X-Content-Type-Options", "nosniff");
   const len = upstream.headers.get("content-length");
   if (len) headers.set("Content-Length", len);
+  // Vercel drops Content-Length when streaming; the viewer reads this for its percentage.
+  if (len) headers.set("X-Content-Length", len);
   headers.set("Content-Disposition", 'attachment; filename="scan.nrrd"');
   headers.set("Cache-Control", "private, max-age=300");
   return new NextResponse(upstream.body, { status: 200, headers });

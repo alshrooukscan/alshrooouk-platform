@@ -2458,7 +2458,7 @@ index 0730fcfc..fd621aaf 100644
  // Keyboard shortcuts/hotkeys. Can add modifiers: 'Shift+Ctrl+a'
  export const ACTION_TO_KEY = {
 diff --git a/src/core/streaming/cachedStreamFetcher.ts b/src/core/streaming/cachedStreamFetcher.ts
-index 7265ed2d..2a2a7c31 100644
+index 7265ed2d..db52df15 100644
 --- a/src/core/streaming/cachedStreamFetcher.ts
 +++ b/src/core/streaming/cachedStreamFetcher.ts
 @@ -1,3 +1,4 @@
@@ -2466,12 +2466,34 @@ index 7265ed2d..2a2a7c31 100644
  import {
    HTTP_STATUS_OK,
    HTTP_STATUS_PARTIAL_CONTENT,
-@@ -237,6 +238,8 @@ export class CachedStreamFetcher implements Fetcher {
+@@ -74,6 +75,8 @@ export class CachedStreamFetcher implements Fetcher {
+   private fetch: typeof fetch;
+   private chunks: Uint8Array<ArrayBuffer>[];
+   private contentLength: number | null = null;
++
++  private sizeHint = 0;
+   private activeNetworkStream: ReadableStream<Uint8Array> | null = null;
+   private activeNetworkStreamReader: ReadableStreamDefaultReader<Uint8Array> | null =
+     null;
+@@ -133,6 +136,11 @@ export class CachedStreamFetcher implements Fetcher {
+     this.contentType = response.headers.get('content-type') ?? '';
+     this.contentDisposition = response.headers.get('content-disposition') ?? '';
+ 
++    // ShScan: Vercel drops Content-Length on streamed responses, so our file
++    // routes also send X-Content-Length; used only for the loading percentage.
++    const hinted = Number(response.headers.get('x-content-length'));
++    if (hinted > 0) this.sizeHint = hinted;
++
+     let remainingContentLength: number | null = null;
+     if (response.headers.has('content-length')) {
+       remainingContentLength = Number(response.headers.get('content-length'));
+@@ -237,6 +245,9 @@ export class CachedStreamFetcher implements Fetcher {
          .then((result) => {
            if (!result.done) {
              this.chunks.push(result.value as Uint8Array<ArrayBuffer>);
 +            downloadProgress.recv += result.value.length;
-+            if (this.contentLength) downloadProgress.total = this.contentLength;
++            const total = this.contentLength || this.sizeHint;
++            if (total) downloadProgress.total = total;
            } else if (this.contentLength === null) {
              // Entire stream finished but had no Content-Length header; treat full cache as total length
              this.contentLength = this.size;
