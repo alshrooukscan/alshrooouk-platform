@@ -39,6 +39,8 @@ const nextConfig = {
       // tracer cannot see (light copies for the phone viewer).
       "/api/portal/file/[fileId]/light": [
         "./node_modules/@itk-wasm/dicom/dist/pipelines/read-image-dicom-file-series*",
+        "./node_modules/@itk-wasm/dicom/dist/pipelines/read-dicom-tags*",
+        "./node_modules/@itk-wasm/image-io/dist/pipelines/gdcm-read-image*",
         "./node_modules/@itk-wasm/downsample/dist/pipelines/downsample-bin-shrink*",
         "./node_modules/@itk-wasm/image-io/dist/pipelines/nrrd-write-image*",
         "./node_modules/@itk-wasm/image-io/dist/pipelines/*.js",
