@@ -19,7 +19,13 @@ export async function GET(req, { params }) {
     .from("patient_files").select("drive_file_id, file_type").eq("drive_file_id", fileId).maybeSingle();
   if (!registered) return NextResponse.json({ error: "File not found" }, { status: 404 });
 
-  const debug = new URL(req.url).searchParams.get("debug") === "1";
+  const dbg = new URL(req.url).searchParams.get("debug");
+  const debug = dbg === "1";
+  if (dbg === "2") return NextResponse.json({ stage: "registered", registered });
+  if (dbg === "3") {
+    const r = await supabaseAdmin.from("viewer_light_copies").select("*").eq("source_file_id", fileId).maybeSingle();
+    return NextResponse.json({ stage: "row", r });
+  }
   const t0 = Date.now(); const steps = [];
   const mark = (n) => steps.push([n, Date.now() - t0]);
   let lightId;
